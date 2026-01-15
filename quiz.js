@@ -253,7 +253,10 @@ function renderQuestion() {
       placeholder.value = "";
       placeholder.textContent = q.placeholder || "Выбери год…";
       placeholder.disabled = true;
-      placeholder.hidden = true;
+      placeholder.selected = true;
+      // ВАЖНО: не скрываем плейсхолдер. Иначе некоторые браузеры визуально показывают первый год,
+      // но фактически оставляют выбранным value="" (и это засчитывается как "пусто").
+      placeholder.hidden = false;
       select.appendChild(placeholder);
 
       const years = q.years ?? ["1941", "1942", "1943", "1944", "1945"];
@@ -263,6 +266,8 @@ function renderQuestion() {
         opt.textContent = String(y);
         select.appendChild(opt);
       });
+      // Явно фиксируем стартовое значение на плейсхолдере
+      select.value = "";
       select.addEventListener("change", () => {
         textAnswerValue = select.value;
       });
@@ -286,11 +291,16 @@ function renderQuestion() {
       setTimeout(() => input.focus(), 0);
     }
 
+    control.classList.remove("inputCorrect", "inputWrong");
+    control.disabled = false;
+    currentAnswerControl = control;
+
     const checkBtn = document.createElement("button");
     checkBtn.type = "button";
     checkBtn.className = "btn btnGhost";
     checkBtn.textContent = "Проверить";
     checkBtn.addEventListener("click", () => checkTextAnswer());
+    currentCheckBtn = checkBtn;
 
     wrap.appendChild(control);
     wrap.appendChild(checkBtn);
@@ -343,6 +353,16 @@ function checkTextAnswer() {
   if (results.find((r) => r.id === q.id)) return;
   const raw = textAnswerValue ?? "";
   const given = normalizeAnswer(raw);
+
+  // Для выбора года: пустое значение не считаем ответом (не ставим "прочерк" и не засчитываем как ошибку)
+  if (q.type === "year" && !given) {
+    feedbackEl.classList.remove("hidden");
+    feedbackStatusEl.textContent = "Выбери год";
+    feedbackStatusEl.className = "feedbackStatus bad";
+    feedbackExplainEl.textContent = "";
+    nextBtn.disabled = true;
+    return;
+  }
 
   const acceptable = (q.acceptableAnswers ?? []).map(normalizeAnswer);
   const ok = acceptable.includes(given);
